@@ -1,7 +1,9 @@
 pub mod cli;
 pub mod commands;
 pub mod config;
+pub mod engine;
 pub mod error;
 pub mod guard;
 pub mod ingest;
+pub mod oracle;
 pub mod report;

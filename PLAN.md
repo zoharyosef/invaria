@@ -7,7 +7,7 @@
 | Phase 0 | Workspace Scaffolding & Repo Hygiene | Complete | Passed |
 | Phase 1 | Typed Config (`invariants.yaml`), JSON Schema & Safety Gate | Complete | Passed |
 | Phase 2 | Traffic Ingestion (HAR 1.2 + Playwright `trace.zip`) & Entity Graph | Complete | Passed |
-| Phase 3 | HTTP/2 Client, `tenant_isolation` Engine & Canary Oracle | Not Started | Pending |
+| Phase 3 | HTTP/2 Client, `tenant_isolation` Engine & Canary Oracle | Complete | Passed |
 | Phase 4 | Business Logic Engines (`workflow_order` & `idempotency_concurrency`) | Not Started | Pending |
 | Phase 5 | Developer Experience (`init`, Terminal Reports & SARIF 2.1.0) | Not Started | Pending |
 | Phase 6 | Self-Contained Vulnerable Demo API & Full E2E Test Suite | Not Started | Pending |
@@ -176,18 +176,18 @@ invaria/
 
 ### Phase 3: HTTP/2 Client, `tenant_isolation` Engine & Canary Oracle
 
-**Status:** Not Started
+**Status:** Complete
 
 **Objective:** Deliver the core "Headless Autorize + Zero-False-Positive Canary Oracle" engine.
 
 #### Tasks
-- [ ] `src/engine/client.rs`:
+- [x] `src/engine/client.rs`:
   - Wrap `reqwest::Client` configured with `rustls`, HTTP/2 support, configurable timeout, and disabled automatic redirect following (so `302` redirects to login pages are visible as `302`, not silently followed to `200`).
   - Enforce `SafetyGate::check_and_wait(&url, &method)` inside the single `send()` choke point so no engine can bypass safety checks.
-- [ ] `src/oracle/canary.rs`:
+- [x] `src/oracle/canary.rs`:
   - Build `CanaryOracle` using `aho_corasick::AhoCorasick` constructed from `source_actor.canaries`.
   - Return exact matched canary labels (never dumping full sensitive payloads unnecessarily) plus response status and byte offset.
-- [ ] `src/engine/isolation.rs`:
+- [x] `src/engine/isolation.rs`:
   - Select all recorded exchanges matching the `tenant_isolation` rule's methods and not excluded by `ignore_paths`.
   - Deduplicate identical `(method, exact_url, request_body)` calls to keep CI runs fast.
   - For each candidate exchange and each `test_actor` (plus an optional unauthenticated actor if listed):
@@ -198,7 +198,7 @@ invaria/
   - Support `--dry-run`: print the exact planned request count, endpoints, and actors without sending network traffic.
 
 #### Verification Gate
-- [ ] Unit/mock tests (using `tokio` + local Axum mock server) confirm:
+- [x] Unit/mock tests (using `tokio` + local Axum mock server) confirm:
   - A leaked canary in `200 OK` produces a `Violation` (Exit Code `1`).
   - A public endpoint returning `200 OK` without any canary produces zero false positives (Exit Code `0`).
   - A `403 Forbidden` produces Exit Code `0`.

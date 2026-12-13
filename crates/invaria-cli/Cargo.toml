@@ -44,3 +44,7 @@ owo-colors = { version = "4", features = ["supports-colors"] }
 comfy-table = "7"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[dev-dependencies]
+axum = "0.8"
+tempfile = "3"
