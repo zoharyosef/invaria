@@ -11,7 +11,7 @@
 | Phase 4 | Business Logic Engines (`workflow_order` & `idempotency_concurrency`) | Complete | Passed |
 | Phase 5 | Developer Experience (`init`, Terminal Reports & SARIF 2.1.0) | Complete | Passed |
 | Phase 6 | Self-Contained Vulnerable Demo API & Full E2E Test Suite | Complete | Passed |
-| Phase 7 | GitHub Publishing, Cross-Platform Releases & Developer Docs | Not Started | Pending |
+| Phase 7 | GitHub Publishing, Cross-Platform Releases & Developer Docs | Complete | Passed |
 
 ## Target Repository Layout
 
@@ -288,25 +288,25 @@ invaria/
 
 ### Phase 7: GitHub Publishing, Cross-Platform Releases & Developer Docs
 
-**Status:** Not Started
+**Status:** Complete
 
 **Objective:** Package the repository so it looks like a mature, trustworthy open-source security tool on Day 1.
 
 #### Tasks
-- [ ] `.github/workflows/ci.yml`: Run on every push and PR across `ubuntu-latest`, `macos-latest`, and `windows-latest`:
+- [x] `.github/workflows/ci.yml`: Run on every push and PR across `ubuntu-latest`, `macos-latest`, and `windows-latest`:
   - `cargo fmt --all -- --check`
   - `cargo clippy --workspace --all-targets -- -D warnings`
   - `cargo test --workspace`
   - Verify `schemas/invariants.schema.json` matches `invaria schema` output (prevents schema drift).
-- [ ] `.github/workflows/release.yml`: Trigger on git tags (`v*.*.*`). Build static binaries for `x86_64-unknown-linux-musl`, `aarch64-apple-darwin`, `x86_64-apple-darwin`, and `x86_64-pc-windows-msvc`, attach `SHA256SUMS.txt`, and publish GitHub Release artifacts (optionally configured via `cargo-dist` or standard Rust cross-compilation matrix + shell/PowerShell one-line installer).
-- [ ] `README.md` (Developer-First Structure):
+- [x] `.github/workflows/release.yml`: Trigger on git tags (`v*.*.*`). Build static binaries for `x86_64-unknown-linux-musl`, `aarch64-apple-darwin`, `x86_64-apple-darwin`, and `x86_64-pc-windows-msvc`, attach `SHA256SUMS.txt`, and publish GitHub Release artifacts (optionally configured via `cargo-dist` or standard Rust cross-compilation matrix + shell/PowerShell one-line installer).
+- [x] `README.md` (Developer-First Structure):
   - **Hero & Problem Statement (3 lines):** "Deterministic CI gate for API authorization (BOLA/IDOR), workflow step-skipping, and race conditions. Zero LLM noise. Single Rust binary."
   - **30-Second Local Demo:** Exact 3-command block to run `demo-api`, run `invaria verify` (see 3 real failures with redacted curl repros), and re-run with `--patched` (green pass).
   - **How It Works (Mermaid diagram):** Playwright/HAR Trace -> Entity Graph -> Safety Gate -> 3 Verifiers -> Canary Oracle -> GitHub SARIF.
   - **Copy-Paste GitHub Actions Workflow:** Ready-to-use YAML showing Playwright trace capture + `invaria verify` + `upload-sarif`.
   - **Safety Guarantees Section:** Explicitly highlight `allowed_hosts`, env-only secrets, automatic redaction, and read-only default to immediately earn CTO/developer trust.
-- [ ] `SECURITY.md`, `CONTRIBUTING.md`, and `LICENSE-MIT`: Add standard responsible-disclosure policy, local dev setup guide, and explicit legal/ethical use notice ("Run exclusively against staging, preview, or local environments you own or have written authorization to test").
+- [x] `SECURITY.md`, `CONTRIBUTING.md`, and `LICENSE-MIT`: Add standard responsible-disclosure policy, local dev setup guide, and explicit legal/ethical use notice ("Run exclusively against staging, preview, or local environments you own or have written authorization to test").
 
 #### Verification Gate
-- [ ] Dry-run all commands listed in `README.md` from a fresh terminal to verify every single command works verbatim.
-- [ ] Confirm `cargo publish --dry-run -p invaria-cli` passes cleanly.
+- [x] Dry-run all commands listed in `README.md` from a fresh terminal to verify every single command works verbatim.
+- [x] Confirm `cargo publish --dry-run -p invaria-cli` passes cleanly.
