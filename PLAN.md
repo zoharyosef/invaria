@@ -10,7 +10,7 @@
 | Phase 3 | HTTP/2 Client, `tenant_isolation` Engine & Canary Oracle | Complete | Passed |
 | Phase 4 | Business Logic Engines (`workflow_order` & `idempotency_concurrency`) | Complete | Passed |
 | Phase 5 | Developer Experience (`init`, Terminal Reports & SARIF 2.1.0) | Complete | Passed |
-| Phase 6 | Self-Contained Vulnerable Demo API & Full E2E Test Suite | Not Started | Pending |
+| Phase 6 | Self-Contained Vulnerable Demo API & Full E2E Test Suite | Complete | Passed |
 | Phase 7 | GitHub Publishing, Cross-Platform Releases & Developer Docs | Not Started | Pending |
 
 ## Target Repository Layout
@@ -267,22 +267,22 @@ invaria/
 
 ### Phase 6: Self-Contained Vulnerable Demo API & Full E2E Test Suite
 
-**Status:** Not Started
+**Status:** Complete
 
 **Objective:** Give every GitHub visitor a "wow" moment in 30 seconds without needing their own Staging environment, while serving as the CLI's automated regression harness.
 
 #### Tasks
-- [ ] `examples/demo-api/src/main.rs`: Build a fast, zero-DB in-memory Axum server (`--port 4000`, `--patched` flag to toggle fixes on/off) with two seeded tenants (`tenant_a` with canary `CANARY_TENANT_A_9941` inside invoice notes, and `tenant_b`):
+- [x] `examples/demo-api/src/main.rs`: Build a fast, zero-DB in-memory Axum server (`--port 4000`, `--patched` flag to toggle fixes on/off) with two seeded tenants (`tenant_a` with canary `CANARY_TENANT_A_9941` inside invoice notes, and `tenant_b`):
   - **Bug 1 (BOLA/IDOR):** `GET /api/invoices/:id` verifies the JWT/Bearer token is valid, but forgets to check `invoice.tenant_id == user.tenant_id` unless `--patched` is enabled.
   - **Bug 2 (Step-Skipping):** `POST /api/orders` -> `POST /api/orders/:id/pay` -> `POST /api/orders/:id/fulfill`. Without `--patched`, `/fulfill` does not verify `status == Paid` and returns `200 OK`.
   - **Bug 3 (Race Condition):** `POST /api/coupons/redeem` checks `used == false`, yields across a small async boundary (`tokio::time::sleep(Duration::from_millis(20))` simulating a non-transactional DB query), and then sets `used = true`. With `--patched`, it uses an atomic lock/transaction so only 1 of 15 parallel requests returns `200 OK`.
-- [ ] `examples/demo-api/sample-trace.har` & `invariants.yaml`: Include a realistic recorded trace of `tenant_a` using the API and a ready-to-run `invariants.yaml` targeting `localhost:4000`.
-- [ ] `crates/invaria-cli/tests/e2e_demo_api.rs`:
+- [x] `examples/demo-api/sample-trace.har` & `invariants.yaml`: Include a realistic recorded trace of `tenant_a` using the API and a ready-to-run `invariants.yaml` targeting `localhost:4000`.
+- [x] `crates/invaria-cli/tests/e2e_demo_api.rs`:
   - Spawn `demo-api` on an ephemeral local port in vulnerable mode -> invoke compiled `invaria` binary -> assert Exit Code `1` and exactly 3 violations (`INV-001`, `INV-002`, `INV-003`) in both JSON and SARIF outputs.
   - Spawn `demo-api` with `--patched` -> invoke `invaria` -> assert Exit Code `0` and 0 violations.
 
 #### Verification Gate
-- [ ] `cargo test --workspace` executes all unit tests + both full E2E runs (vulnerable + patched) in less than 10 seconds with 100% pass rate.
+- [x] `cargo test --workspace` executes all unit tests + both full E2E runs (vulnerable + patched) in less than 10 seconds with 100% pass rate.
 
 ---
 

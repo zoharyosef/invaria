@@ -1,0 +1,65 @@
+# yaml-language-server: $schema=../../schemas/invariants.schema.json
+version: 1
+
+target:
+  base_url_env: INVARIA_BASE_URL
+  allowed_hosts:
+    - localhost
+    - 127.0.0.1
+  max_rps: 50
+  timeout_ms: 5000
+
+trace_source:
+  type: har
+  path: sample-trace.har
+  recorded_as: tenant_a
+
+actors:
+  tenant_a:
+    auth_header: Authorization
+    token_env: DEMO_TOKEN_TENANT_A
+    token_prefix: "Bearer "
+    canaries:
+      - CANARY_TENANT_A_9941
+  tenant_b:
+    auth_header: Authorization
+    token_env: DEMO_TOKEN_TENANT_B
+    token_prefix: "Bearer "
+
+rules:
+  - id: tenant-isolation-invoices
+    type: tenant_isolation
+    source_actor: tenant_a
+    test_actors:
+      - tenant_b
+    methods:
+      - GET
+    ignore_paths:
+      - /health
+    assert:
+      forbid_source_canaries: true
+
+  - id: order-payment-before-fulfill
+    type: workflow_order
+    actor: tenant_a
+    steps:
+      - name: create_order
+        match: "POST /api/orders"
+        extract:
+          order_id: "$.id"
+      - name: confirm_payment
+        match: "POST /api/orders/{order_id}/pay"
+      - name: fulfill_order
+        match: "POST /api/orders/{order_id}/fulfill"
+    skip_steps:
+      - confirm_payment
+    assert:
+      expect_status_in: [400, 403, 409, 422]
+
+  - id: coupon-single-use-race
+    type: idempotency_concurrency
+    actor: tenant_a
+    match: "POST /api/coupons/redeem"
+    concurrency: 15
+    assert:
+      max_2xx_responses: 1
