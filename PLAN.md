@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | Phase 0 | Workspace Scaffolding & Repo Hygiene | Complete | Passed |
 | Phase 1 | Typed Config (`invariants.yaml`), JSON Schema & Safety Gate | Complete | Passed |
-| Phase 2 | Traffic Ingestion (HAR 1.2 + Playwright `trace.zip`) & Entity Graph | Not Started | Pending |
+| Phase 2 | Traffic Ingestion (HAR 1.2 + Playwright `trace.zip`) & Entity Graph | Complete | Passed |
 | Phase 3 | HTTP/2 Client, `tenant_isolation` Engine & Canary Oracle | Not Started | Pending |
 | Phase 4 | Business Logic Engines (`workflow_order` & `idempotency_concurrency`) | Not Started | Pending |
 | Phase 5 | Developer Experience (`init`, Terminal Reports & SARIF 2.1.0) | Not Started | Pending |
@@ -151,26 +151,26 @@ invaria/
 
 ### Phase 2: Traffic Ingestion (HAR 1.2 + Playwright `trace.zip`) & Entity Graph
 
-**Status:** Not Started
+**Status:** Complete
 
 **Objective:** Parse real developer test traces without relying on OpenAPI specs, filter out browser noise, normalize routes, and extract live entity IDs.
 
 #### Tasks
-- [ ] `src/ingest/types.rs`: Define a unified internal `RecordedExchange` struct (`index`, `method`, `url`, `path`, `normalized_path`, `query`, `request_headers`, `request_body`, `response_status`, `response_headers`, `response_body`).
-- [ ] `src/ingest/har.rs`: Parse HAR 1.2 (`log.entries[]`). Handle base64-encoded response bodies gracefully, ignore non-HTTP schemes, and filter out static assets (`.js`, `.css`, `.png`, `.svg`, `.woff2`, `.ico`, `OPTIONS` preflights, and non-JSON/HTML telemetry hosts not matching `target.base_url`).
-- [ ] `src/ingest/playwright.rs`:
+- [x] `src/ingest/types.rs`: Define a unified internal `RecordedExchange` struct (`index`, `method`, `url`, `path`, `normalized_path`, `query`, `request_headers`, `request_body`, `response_status`, `response_headers`, `response_body`).
+- [x] `src/ingest/har.rs`: Parse HAR 1.2 (`log.entries[]`). Handle base64-encoded response bodies gracefully, ignore non-HTTP schemes, and filter out static assets (`.js`, `.css`, `.png`, `.svg`, `.woff2`, `.ico`, `OPTIONS` preflights, and non-JSON/HTML telemetry hosts not matching `target.base_url`).
+- [x] `src/ingest/playwright.rs`:
   - Open Playwright `trace.zip` via `zip::ZipArchive`.
   - Locate `*.network` entry inside the archive and parse it as newline-delimited JSON (NDJSON).
   - Extract `type == "resource-snapshot"` entries whose `snapshot` object mirrors HAR entry structure.
   - If `response.content._sha1` points to an external blob inside `resources/<sha1>` within the zip, load the body from that zip entry so response JSON is fully available for ID extraction.
-- [ ] `src/ingest/graph.rs`:
+- [x] `src/ingest/graph.rs`:
   - Normalize paths using compiled regexes: replace UUIDs (`[0-9a-fA-F-]{36}`), ULIDs, and numeric path segments (`/\d+`) with `{uuid}`, `{ulid}`, `{id}`.
   - Walk JSON response bodies of `recorded_as` (`source_actor`) to build an `EntityIndex` recording extracted values (fields named `id`, `*_id`, `uuid`, or matching UUID regex) along with which exchange produced them (Producer -> Consumer mapping).
   - Match rules against recorded exchanges using `globset` for `ignore_paths` and method + path matching (`POST /api/orders`).
 
 #### Verification Gate
-- [ ] Add sample fixture files in `crates/invaria-cli/tests/fixtures/` (one `.har` and one minimal Playwright `trace.zip` including a `resources/<sha1>` body).
-- [ ] Unit tests verify both parsers produce identical `RecordedExchange` records, strip static assets, normalize `/api/invoices/550e8400-e29b-41d4-a716-446655440000` to `/api/invoices/{uuid}`, and extract `order_id` from nested JSON.
+- [x] Add sample fixture files in `crates/invaria-cli/tests/fixtures/` (one `.har` and one minimal Playwright `trace.zip` including a `resources/<sha1>` body).
+- [x] Unit tests verify both parsers produce identical `RecordedExchange` records, strip static assets, normalize `/api/invoices/550e8400-e29b-41d4-a716-446655440000` to `/api/invoices/{uuid}`, and extract `order_id` from nested JSON.
 
 ---
 
