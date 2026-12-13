@@ -4,6 +4,7 @@ use clap::Parser;
 use tracing_subscriber::EnvFilter;
 
 use invaria_cli::cli::{Cli, Commands};
+use invaria_cli::commands::schema::run_schema;
 use invaria_cli::error::{EXIT_PASS, InvariaError, exit_code_from_anyhow};
 
 fn init_tracing(verbose: bool) {
@@ -23,7 +24,7 @@ fn run(cli: Cli) -> anyhow::Result<()> {
     match cli.command {
         Commands::Verify(_) => Err(InvariaError::Unimplemented("verify").into()),
         Commands::Init(_) => Err(InvariaError::Unimplemented("init").into()),
-        Commands::Schema(_) => Err(InvariaError::Unimplemented("schema").into()),
+        Commands::Schema(args) => Ok(run_schema(&args.out)?),
     }
 }
 

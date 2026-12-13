@@ -5,7 +5,7 @@
 | Phase | Name | Status | Gate |
 | --- | --- | --- | --- |
 | Phase 0 | Workspace Scaffolding & Repo Hygiene | Complete | Passed |
-| Phase 1 | Typed Config (`invariants.yaml`), JSON Schema & Safety Gate | Not Started | Pending |
+| Phase 1 | Typed Config (`invariants.yaml`), JSON Schema & Safety Gate | Complete | Passed |
 | Phase 2 | Traffic Ingestion (HAR 1.2 + Playwright `trace.zip`) & Entity Graph | Not Started | Pending |
 | Phase 3 | HTTP/2 Client, `tenant_isolation` Engine & Canary Oracle | Not Started | Pending |
 | Phase 4 | Business Logic Engines (`workflow_order` & `idempotency_concurrency`) | Not Started | Pending |
@@ -118,12 +118,12 @@ invaria/
 
 ### Phase 1: Typed Config (`invariants.yaml`), JSON Schema & Safety Gate
 
-**Status:** Not Started
+**Status:** Complete
 
 **Objective:** Build the contract parser, IDE JSON schema generator, secret redactor, and hard safety gate before writing any network execution logic.
 
 #### Tasks
-- [ ] `src/config/model.rs`: Define `serde` + `schemars::JsonSchema` structs matching the `invariants.yaml` contract:
+- [x] `src/config/model.rs`: Define `serde` + `schemars::JsonSchema` structs matching the `invariants.yaml` contract:
   - `InvariantsConfig` (`version: u32`, `target`, `trace_source`, `actors`, `rules`)
   - `TargetConfig` (`base_url_env: String`, `allowed_hosts: Vec<String>`, `max_rps: u32` defaulting to `20`, `timeout_ms: u64` defaulting to `5000`)
   - `TraceSource` enum (`Har { path, recorded_as }` | `PlaywrightZip { path, recorded_as }`)
@@ -132,20 +132,20 @@ invaria/
     - `tenant_isolation` (`id`, `source_actor`, `test_actors`, `methods`, `ignore_paths`, `allow_mutations`, `assert`)
     - `workflow_order` (`id`, `actor`, `steps`, `skip_steps`, `assert`)
     - `idempotency_concurrency` (`id`, `actor`, `match`, `concurrency`, `assert`)
-- [ ] `src/config/mod.rs`:
+- [x] `src/config/mod.rs`:
   - Load and validate YAML (verify `version == 1`, verify all actor names referenced in rules exist, verify `allowed_hosts` is non-empty, verify all referenced `token_env` and `base_url_env` variables exist at runtime unless `--dry-run` is set).
   - Resolve secrets into a `ResolvedSecrets` struct whose `Debug` implementation prints `[REDACTED]`.
-- [ ] `src/commands/schema.rs`: Generate `schemas/invariants.schema.json` using `schemars::schema_for!(InvariantsConfig)`.
-- [ ] `src/report/redact.rs`: Build a `Redactor` utility initialized with all loaded token values + standard sensitive header names (`authorization`, `cookie`, `set-cookie`, `x-api-key`) that scrubs any string or header map before logging or reporting.
-- [ ] `src/guard/safety.rs`: Build `SafetyGate`:
+- [x] `src/commands/schema.rs`: Generate `schemas/invariants.schema.json` using `schemars::schema_for!(InvariantsConfig)`.
+- [x] `src/report/redact.rs`: Build a `Redactor` utility initialized with all loaded token values + standard sensitive header names (`authorization`, `cookie`, `set-cookie`, `x-api-key`) that scrubs any string or header map before logging or reporting.
+- [x] `src/guard/safety.rs`: Build `SafetyGate`:
   - Host matcher supporting exact hosts (`localhost`, `staging.api.internal`) and leading wildcards (`*.staging.myapp.internal`). Reject IP literals unless explicitly listed.
   - Reject unsafe HTTP methods (`PUT`, `PATCH`, `DELETE`) during replay unless `allow_mutations` is explicitly enabled on the rule or via CLI flag.
   - Token-bucket rate limiter backed by `governor::RateLimiter` enforcing `target.max_rps`.
 
 #### Verification Gate
-- [ ] Unit tests prove `SafetyGate` blocks `api.production.com` when only `*.staging.internal` is allowed.
-- [ ] Unit tests prove `Redactor` never leaks a resolved bearer token in `Debug` output or formatted strings.
-- [ ] `cargo run -p invaria-cli -- schema --out schemas/invariants.schema.json` writes valid JSON Schema.
+- [x] Unit tests prove `SafetyGate` blocks `api.production.com` when only `*.staging.internal` is allowed.
+- [x] Unit tests prove `Redactor` never leaks a resolved bearer token in `Debug` output or formatted strings.
+- [x] `cargo run -p invaria-cli -- schema --out schemas/invariants.schema.json` writes valid JSON Schema.
 
 ---
 

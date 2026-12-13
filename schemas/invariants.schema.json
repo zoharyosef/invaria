@@ -1,0 +1,468 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "InvariantsConfig",
+  "description": "Top-level `invariants.yaml` contract.",
+  "type": "object",
+  "required": [
+    "actors",
+    "rules",
+    "target",
+    "trace_source",
+    "version"
+  ],
+  "properties": {
+    "actors": {
+      "description": "Named actors with their authentication settings and optional canary strings.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/ActorConfig"
+      }
+    },
+    "rules": {
+      "description": "Security and business-logic invariant rules to verify.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/RuleConfig"
+      }
+    },
+    "target": {
+      "description": "Target environment configuration and safety boundaries.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/TargetConfig"
+        }
+      ]
+    },
+    "trace_source": {
+      "description": "Recorded API traffic source (HAR 1.2 or Playwright trace.zip).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/TraceSource"
+        }
+      ]
+    },
+    "version": {
+      "description": "Contract schema version (must be 1).",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0.0
+    }
+  },
+  "definitions": {
+    "ActorConfig": {
+      "description": "Actor authentication and canary configuration.",
+      "type": "object",
+      "properties": {
+        "auth_header": {
+          "description": "HTTP header used for authentication (e.g. `Authorization`, `Cookie`, `X-API-Key`).",
+          "default": "",
+          "type": "string"
+        },
+        "canaries": {
+          "description": "Unique canary strings belonging exclusively to this actor's data.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "token_env": {
+          "description": "Environment variable containing this actor's secret token.",
+          "default": "",
+          "type": "string"
+        },
+        "token_prefix": {
+          "description": "Optional prefix prepended to the token (e.g. `Bearer `).",
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unauthenticated": {
+          "description": "When true, this actor replays requests without injecting auth headers.",
+          "default": false,
+          "type": "boolean"
+        }
+      }
+    },
+    "IdempotencyAssert": {
+      "description": "Assertions for `idempotency_concurrency`.",
+      "type": "object",
+      "properties": {
+        "max_2xx_responses": {
+          "description": "Maximum number of 2xx responses permitted across the synchronized burst.",
+          "default": 1,
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        }
+      }
+    },
+    "RuleConfig": {
+      "description": "Tagged invariant rule specification.",
+      "oneOf": [
+        {
+          "description": "Cross-tenant BOLA/IDOR authorization verification.",
+          "type": "object",
+          "required": [
+            "id",
+            "source_actor",
+            "test_actors",
+            "type"
+          ],
+          "properties": {
+            "allow_mutations": {
+              "description": "Allow mutating HTTP methods (`PUT`, `PATCH`, `DELETE`) for this rule.",
+              "default": false,
+              "type": "boolean"
+            },
+            "assert": {
+              "description": "Deterministic assertions evaluated on replayed responses.",
+              "default": {
+                "forbid_source_canaries": true,
+                "forbid_status_2xx": false
+              },
+              "allOf": [
+                {
+                  "$ref": "#/definitions/TenantIsolationAssert"
+                }
+              ]
+            },
+            "id": {
+              "description": "Unique rule identifier.",
+              "type": "string"
+            },
+            "ignore_paths": {
+              "description": "Glob patterns for paths excluded from replay (e.g. `/api/public/**`).",
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "methods": {
+              "description": "HTTP methods to include when selecting candidate exchanges.",
+              "default": [
+                "GET"
+              ],
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "source_actor": {
+              "description": "Actor whose data/canaries must not leak.",
+              "type": "string"
+            },
+            "test_actors": {
+              "description": "Actors whose credentials are replayed against `source_actor`'s endpoints.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "tenant_isolation"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Multi-step workflow step-skipping verification.",
+          "type": "object",
+          "required": [
+            "actor",
+            "id",
+            "steps",
+            "type"
+          ],
+          "properties": {
+            "actor": {
+              "description": "Actor executing the workflow sequence.",
+              "type": "string"
+            },
+            "allow_mutations": {
+              "description": "Allow mutating HTTP methods (`PUT`, `PATCH`, `DELETE`) for this rule.",
+              "default": false,
+              "type": "boolean"
+            },
+            "assert": {
+              "description": "Expected rejection assertion on the post-skip step.",
+              "default": {
+                "expect_status_in": [
+                  400,
+                  403,
+                  409,
+                  422
+                ]
+              },
+              "allOf": [
+                {
+                  "$ref": "#/definitions/WorkflowOrderAssert"
+                }
+              ]
+            },
+            "id": {
+              "description": "Unique rule identifier.",
+              "type": "string"
+            },
+            "skip_steps": {
+              "description": "Step names intentionally omitted to test server-side state enforcement.",
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "steps": {
+              "description": "Ordered workflow steps matched against the trace.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/WorkflowStep"
+              }
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "workflow_order"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Synchronized HTTP/2 concurrency / idempotency verification.",
+          "type": "object",
+          "required": [
+            "actor",
+            "id",
+            "match",
+            "type"
+          ],
+          "properties": {
+            "actor": {
+              "description": "Actor executing the concurrent burst.",
+              "type": "string"
+            },
+            "allow_mutations": {
+              "description": "Allow mutating HTTP methods (`PUT`, `PATCH`, `DELETE`) for this rule.",
+              "default": false,
+              "type": "boolean"
+            },
+            "assert": {
+              "description": "Concurrency threshold assertion.",
+              "default": {
+                "max_2xx_responses": 1
+              },
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IdempotencyAssert"
+                }
+              ]
+            },
+            "body_override": {
+              "description": "Optional JSON request body override.",
+              "default": null
+            },
+            "concurrency": {
+              "description": "Number of simultaneous requests fired via barrier synchronization (1..=50).",
+              "default": 15,
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0.0
+            },
+            "id": {
+              "description": "Unique rule identifier.",
+              "type": "string"
+            },
+            "match": {
+              "description": "Route matcher in `\"METHOD /path\"` format.",
+              "type": "string"
+            },
+            "path_override": {
+              "description": "Optional path override.",
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "idempotency_concurrency"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "TargetConfig": {
+      "description": "Target environment URL, allowed hosts, and rate/timeout limits.",
+      "type": "object",
+      "required": [
+        "allowed_hosts",
+        "base_url_env"
+      ],
+      "properties": {
+        "allowed_hosts": {
+          "description": "Explicit host allowlist (exact hostnames or leading wildcards like `*.staging.internal`).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "base_url_env": {
+          "description": "Environment variable holding the target base URL (e.g. `INVARIA_BASE_URL`).",
+          "type": "string"
+        },
+        "max_rps": {
+          "description": "Maximum steady-state requests per second enforced by SafetyGate.",
+          "default": 20,
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "timeout_ms": {
+          "description": "Per-request HTTP timeout in milliseconds.",
+          "default": 5000,
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0.0
+        }
+      }
+    },
+    "TenantIsolationAssert": {
+      "description": "Assertions for `tenant_isolation`.",
+      "type": "object",
+      "properties": {
+        "forbid_source_canaries": {
+          "description": "Fail if any canary belonging to `source_actor` appears in the response.",
+          "default": true,
+          "type": "boolean"
+        },
+        "forbid_status_2xx": {
+          "description": "Optionally fail on any 2xx response regardless of canary presence.",
+          "default": false,
+          "type": "boolean"
+        }
+      }
+    },
+    "TraceSource": {
+      "description": "Source trace used to discover API requests and entity relationships.",
+      "oneOf": [
+        {
+          "description": "HAR 1.2 JSON file.",
+          "type": "object",
+          "required": [
+            "path",
+            "recorded_as",
+            "type"
+          ],
+          "properties": {
+            "path": {
+              "description": "Path to the `.har` file (relative to `invariants.yaml` or absolute).",
+              "type": "string"
+            },
+            "recorded_as": {
+              "description": "Actor name whose session was recorded in this trace.",
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "har"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Playwright `trace.zip` archive containing `.network` NDJSON entries.",
+          "type": "object",
+          "required": [
+            "path",
+            "recorded_as",
+            "type"
+          ],
+          "properties": {
+            "path": {
+              "description": "Path to the `trace.zip` file (relative to `invariants.yaml` or absolute).",
+              "type": "string"
+            },
+            "recorded_as": {
+              "description": "Actor name whose session was recorded in this trace.",
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "playwright_zip"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "WorkflowOrderAssert": {
+      "description": "Assertions for `workflow_order`.",
+      "type": "object",
+      "properties": {
+        "expect_status_in": {
+          "description": "Status codes accepted as proper server-side rejection of a skipped prerequisite.",
+          "default": [
+            400,
+            403,
+            409,
+            422
+          ],
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint16",
+            "minimum": 0.0
+          }
+        }
+      }
+    },
+    "WorkflowStep": {
+      "description": "Single step in a `workflow_order` rule.",
+      "type": "object",
+      "required": [
+        "match",
+        "name"
+      ],
+      "properties": {
+        "body_override": {
+          "description": "Optional JSON request body override (supports `{var}` substitution).",
+          "default": null
+        },
+        "extract": {
+          "description": "Variable extractions from JSON response bodies (`var_name -> \"$.path.to.field\"`).",
+          "default": {},
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "match": {
+          "description": "Route matcher in `\"METHOD /path\"` format (e.g. `\"POST /api/orders\"`).",
+          "type": "string"
+        },
+        "name": {
+          "description": "Logical step name (referenced by `skip_steps`).",
+          "type": "string"
+        },
+        "path_override": {
+          "description": "Optional path template override (supports `{var}` substitution).",
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}
