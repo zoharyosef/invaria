@@ -9,7 +9,7 @@
 | Phase 2 | Traffic Ingestion (HAR 1.2 + Playwright `trace.zip`) & Entity Graph | Complete | Passed |
 | Phase 3 | HTTP/2 Client, `tenant_isolation` Engine & Canary Oracle | Complete | Passed |
 | Phase 4 | Business Logic Engines (`workflow_order` & `idempotency_concurrency`) | Complete | Passed |
-| Phase 5 | Developer Experience (`init`, Terminal Reports & SARIF 2.1.0) | Not Started | Pending |
+| Phase 5 | Developer Experience (`init`, Terminal Reports & SARIF 2.1.0) | Complete | Passed |
 | Phase 6 | Self-Contained Vulnerable Demo API & Full E2E Test Suite | Not Started | Pending |
 | Phase 7 | GitHub Publishing, Cross-Platform Releases & Developer Docs | Not Started | Pending |
 
@@ -237,31 +237,31 @@ invaria/
 
 ### Phase 5: Developer Experience (`init`, Terminal Reports & SARIF 2.1.0)
 
-**Status:** Not Started
+**Status:** Complete
 
 **Objective:** Make the CLI effortless to adopt in under 2 minutes and natively integrated into GitHub Pull Requests.
 
 #### Tasks
-- [ ] `src/commands/init.rs` (`invaria init`):
+- [x] `src/commands/init.rs` (`invaria init`):
   - Accept `--trace <har-or-zip>` and `--out invariants.yaml`.
   - Inspect the trace automatically: detect base host, list discovered normalized API endpoints, detect auth header type (`Authorization` vs `Cookie`), and generate a heavily commented, ready-to-edit `invariants.yaml` with:
     - Top line `# yaml-language-server: $schema=./schemas/invariants.schema.json`
     - Pre-populated `allowed_hosts` from the trace host
     - Starter `tenant_isolation` rule and commented templates for `workflow_order` and `idempotency_concurrency`.
-- [ ] `src/report/terminal.rs`:
+- [x] `src/report/terminal.rs`:
   - Render a crisp summary table using `comfy-table` + `owo-colors` (auto-disabling ANSI colors when stdout is not a TTY or `NO_COLOR` is set): Rule ID, Type, Requests Sent, Status (`PASS` / `FAIL`), Duration.
   - For each `Violation`, print:
     - Clear plain-English summary (e.g., `Tenant leak: actor 'tenant_b' received canary 'CANARY_TENANT_A_9941' from GET /api/invoices/inv-101`).
     - A redacted, copy-pasteable `curl` command using `$TEST_TOKEN_TENANT_B` so the developer can reproduce the bug locally in 5 seconds.
-- [ ] `src/report/sarif.rs`:
+- [x] `src/report/sarif.rs`:
   - Emit valid SARIF 2.1.0 accepted by `github/codeql-action/upload-sarif@v3`:
     - Include `tool.driver.name = "Invaria"`, `version`, `informationUri`, and `rules[]` definitions for `INV-001` (Tenant Isolation / BOLA), `INV-002` (Workflow Order Violation), and `INV-003` (Idempotency / Race Condition).
     - Map every violation to a result with `level: "error"`, redacted evidence snippet, and `physicalLocation.artifactLocation.uri` pointing to `invariants.yaml` (required by GitHub Code Scanning to attach alerts cleanly).
-- [ ] Add `--json <PATH>` output for machine consumption in custom CI pipelines.
+- [x] Add `--json <PATH>` output for machine consumption in custom CI pipelines.
 
 #### Verification Gate
-- [ ] Run `invaria init` against a fixture HAR and validate the generated YAML parses back cleanly via `invaria verify --dry-run`.
-- [ ] Validate generated SARIF output against the SARIF 2.1.0 required fields (schema URI, `runs[0].tool.driver.rules`, `results[].ruleId`, non-empty `locations`, zero raw secret tokens).
+- [x] Run `invaria init` against a fixture HAR and validate the generated YAML parses back cleanly via `invaria verify --dry-run`.
+- [x] Validate generated SARIF output against the SARIF 2.1.0 required fields (schema URI, `runs[0].tool.driver.rules`, `results[].ruleId`, non-empty `locations`, zero raw secret tokens).
 
 ---
 
