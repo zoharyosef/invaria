@@ -8,7 +8,7 @@
 | Phase 1 | Typed Config (`invariants.yaml`), JSON Schema & Safety Gate | Complete | Passed |
 | Phase 2 | Traffic Ingestion (HAR 1.2 + Playwright `trace.zip`) & Entity Graph | Complete | Passed |
 | Phase 3 | HTTP/2 Client, `tenant_isolation` Engine & Canary Oracle | Complete | Passed |
-| Phase 4 | Business Logic Engines (`workflow_order` & `idempotency_concurrency`) | Not Started | Pending |
+| Phase 4 | Business Logic Engines (`workflow_order` & `idempotency_concurrency`) | Complete | Passed |
 | Phase 5 | Developer Experience (`init`, Terminal Reports & SARIF 2.1.0) | Not Started | Pending |
 | Phase 6 | Self-Contained Vulnerable Demo API & Full E2E Test Suite | Not Started | Pending |
 | Phase 7 | GitHub Publishing, Cross-Platform Releases & Developer Docs | Not Started | Pending |
@@ -207,12 +207,12 @@ invaria/
 
 ### Phase 4: Business Logic Engines (`workflow_order` & `idempotency_concurrency`)
 
-**Status:** Not Started
+**Status:** Complete
 
 **Objective:** Implement the two engines that differentiate Invaria from traditional OpenAPI fuzzers: state-machine step-skipping and synchronized HTTP/2 concurrency testing.
 
 #### Tasks
-- [ ] `src/engine/workflow.rs` (`workflow_order`):
+- [x] `src/engine/workflow.rs` (`workflow_order`):
   - Find the template requests matching each step's `match: "METHOD /path"` from the ingested trace.
   - Implement a lightweight JSON dot-path extractor (`$.id`, `$.data.order_id`) on `serde_json::Value`.
   - Execute the sequence for the configured actor while omitting any step listed in `skip_steps`:
@@ -220,7 +220,7 @@ invaria/
     - Skip `confirm_payment`.
     - Execute `POST /api/orders/{order_id}/fulfill`.
   - Evaluate `assert.expect_status_in` (default `[400, 403, 409, 422]`). If the server responds outside the allowed rejection statuses (e.g., `200 OK`), emit a deterministic `Violation` with the exact executed step sequence.
-- [ ] `src/engine/concurrency.rs` (`idempotency_concurrency`):
+- [x] `src/engine/concurrency.rs` (`idempotency_concurrency`):
   - Locate the matching template request from the trace (or explicit body/path override in config).
   - Warm up the shared `reqwest::Client` connection pool to the target host so TCP/TLS/HTTP/2 negotiation is already established before the burst.
   - Spawn `concurrency` (e.g., `15`–`20`) `tokio::spawn` tasks sharing an `Arc<tokio::sync::Barrier>`.
@@ -229,7 +229,7 @@ invaria/
   - Note: Bypass the per-second steady-state governor spacing only inside the synchronized burst after verifying `concurrency <= 50` hard cap and `allowed_hosts` safety check.
 
 #### Verification Gate
-- [ ] Mock Axum tests prove:
+- [x] Mock Axum tests prove:
   - Calling `/fulfill` without `/pay` returning `200` triggers a `workflow_order` violation; returning `409 Conflict` passes.
   - An unprotected coupon handler with an async `tokio::time::sleep(15ms)` between read and write yields multiple `200 OK` responses under `concurrency: 15` and triggers an `idempotency_concurrency` violation; wrapping it in an atomic Mutex/check passes with `max_2xx_responses: 1`.
 
