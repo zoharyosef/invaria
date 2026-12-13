@@ -1,0 +1,19 @@
+[workspace]
+resolver = "3"
+members = [
+  "crates/invaria-cli",
+  "examples/demo-api",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.85"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+
+[workspace.lints.cargo]
+unused_dependencies = "allow"
