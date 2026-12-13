@@ -1,7 +1,9 @@
+use std::io::Read;
 use std::path::Path;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use flate2::read::GzDecoder;
 use serde::Deserialize;
 use url::Url;
 
@@ -198,29 +200,55 @@ fn extract_response_body(
         return Ok(None);
     };
 
-    if let Some(text) = content.text
+    let is_base64 = content
+        .encoding
+        .as_deref()
+        .is_some_and(|e| e.eq_ignore_ascii_case("base64"));
+
+    let raw_bytes: Option<Vec<u8>> = if let Some(text) = content.text
         && !text.is_empty()
     {
-        if content
-            .encoding
-            .as_deref()
-            .is_some_and(|e| e.eq_ignore_ascii_case("base64"))
-        {
+        if is_base64 {
             match STANDARD.decode(text.trim()) {
-                Ok(bytes) => return Ok(Some(String::from_utf8_lossy(&bytes).into_owned())),
+                Ok(bytes) => Some(bytes),
                 Err(_) => return Ok(Some(text)),
             }
+        } else {
+            Some(text.into_bytes())
         }
-        return Ok(Some(text));
-    }
-
-    if let Some(sha1) = content.sha1
+    } else if let Some(sha1) = content.sha1
         && let Some(bytes) = blob_loader(&sha1)?
     {
-        return Ok(Some(String::from_utf8_lossy(&bytes).into_owned()));
-    }
+        if is_base64 {
+            let trimmed = String::from_utf8_lossy(&bytes);
+            match STANDARD.decode(trimmed.trim()) {
+                Ok(decoded) => Some(decoded),
+                Err(_) => Some(bytes),
+            }
+        } else {
+            Some(bytes)
+        }
+    } else {
+        None
+    };
 
-    Ok(None)
+    let Some(bytes) = raw_bytes else {
+        return Ok(None);
+    };
+
+    let final_bytes = if bytes.starts_with(&[0x1f, 0x8b]) {
+        let mut decoder = GzDecoder::new(bytes.as_slice());
+        let mut decompressed = Vec::new();
+        if decoder.read_to_end(&mut decompressed).is_ok() {
+            decompressed
+        } else {
+            bytes
+        }
+    } else {
+        bytes
+    };
+
+    Ok(Some(String::from_utf8_lossy(&final_bytes).into_owned()))
 }
 
 fn is_static_asset_path(path: &str) -> bool {

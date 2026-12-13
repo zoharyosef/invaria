@@ -866,6 +866,7 @@ dependencies = [
  "base64 0.22.1",
  "clap",
  "comfy-table",
+ "flate2",
  "globset",
  "governor",
  "http",

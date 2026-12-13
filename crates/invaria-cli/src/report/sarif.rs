@@ -91,13 +91,61 @@ struct SarifRegion {
     start_line: usize,
 }
 
+/// Convert a config file path into a relative forward-slash URI suitable for GitHub Code Scanning SARIF.
+pub fn to_relative_sarif_uri(config_path: &Path) -> String {
+    let relative = if config_path.is_absolute() {
+        if let Ok(cwd) = std::env::current_dir() {
+            let norm_cfg = strip_verbatim_prefix(config_path);
+            let norm_cwd = strip_verbatim_prefix(&cwd);
+            if let Ok(rel) = norm_cfg.strip_prefix(&norm_cwd) {
+                rel.to_path_buf()
+            } else {
+                config_path
+                    .file_name()
+                    .map(std::path::PathBuf::from)
+                    .unwrap_or_else(|| std::path::PathBuf::from("invariants.yaml"))
+            }
+        } else {
+            config_path
+                .file_name()
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| std::path::PathBuf::from("invariants.yaml"))
+        }
+    } else {
+        config_path.to_path_buf()
+    };
+
+    let raw = relative.to_string_lossy().replace('\\', "/");
+    let trimmed = raw.trim_start_matches("./").trim_start_matches('/');
+    if trimmed.is_empty() {
+        "invariants.yaml".to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+fn strip_verbatim_prefix(path: &Path) -> std::path::PathBuf {
+    let s = path.to_string_lossy();
+    let without_unc = s.strip_prefix(r"\\?\").unwrap_or(&s);
+    if cfg!(windows) {
+        let mut chars = without_unc.chars();
+        if let (Some(drive), Some(':')) = (chars.next(), chars.next())
+            && drive.is_ascii_alphabetic()
+        {
+            let rest: String = chars.collect();
+            return std::path::PathBuf::from(format!("{}:{rest}", drive.to_ascii_uppercase()));
+        }
+    }
+    std::path::PathBuf::from(without_unc)
+}
+
 /// Build a SARIF 2.1.0 document string from verification results.
 pub fn build_sarif_json(
     results: &[RuleRunResult],
     config_path: &Path,
     redactor: &Redactor,
 ) -> Result<String> {
-    let artifact_uri = config_path.to_string_lossy().replace('\\', "/");
+    let artifact_uri = to_relative_sarif_uri(config_path);
     let violations: Vec<&Violation> = results.iter().flat_map(|r| r.violations.iter()).collect();
 
     let sarif_results: Vec<SarifResult> = violations
@@ -252,5 +300,32 @@ mod tests {
                 ["uri"],
             "invariants.yaml"
         );
+    }
+
+    #[test]
+    fn sarif_artifact_uri_is_always_relative() {
+        assert_eq!(
+            to_relative_sarif_uri(Path::new("./invariants.yaml")),
+            "invariants.yaml"
+        );
+        let cwd = std::env::current_dir().expect("cwd");
+        let in_tree = cwd
+            .join("examples")
+            .join("demo-api")
+            .join("invariants.yaml");
+        assert_eq!(
+            to_relative_sarif_uri(&in_tree),
+            "examples/demo-api/invariants.yaml"
+        );
+
+        let outside = if cfg!(windows) {
+            Path::new(r"C:\outside\dir\custom-invariants.yaml")
+        } else {
+            Path::new("/tmp/outside/custom-invariants.yaml")
+        };
+        let uri = to_relative_sarif_uri(outside);
+        assert_eq!(uri, "custom-invariants.yaml");
+        assert!(!uri.starts_with('/'));
+        assert!(!uri.contains(':'));
     }
 }

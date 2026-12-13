@@ -40,5 +40,5 @@ jobs:
       - name: Verify JSON Schema is up to date
         shell: bash
         run: |
-          cargo run -p invaria-cli -- schema --out /tmp/invariants.schema.json
-          diff -u schemas/invariants.schema.json /tmp/invariants.schema.json
+          cargo run -p invaria-cli -- schema --out target/invariants.schema.check.json
+          diff -u schemas/invariants.schema.json target/invariants.schema.check.json

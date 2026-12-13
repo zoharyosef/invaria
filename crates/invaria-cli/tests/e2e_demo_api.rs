@@ -92,6 +92,7 @@ fn run_invaria_verify(base_url: &str, json_out: &Path, sarif_out: &Path) -> std:
     let config_path = workspace_root.join("examples/demo-api/invariants.yaml");
 
     Command::new(env!("CARGO_BIN_EXE_invaria"))
+        .current_dir(workspace_root)
         .env("INVARIA_BASE_URL", base_url)
         .env("DEMO_TOKEN_TENANT_A", "demo-token-tenant-a")
         .env("DEMO_TOKEN_TENANT_B", "demo-token-tenant-b")
@@ -146,6 +147,15 @@ fn e2e_vulnerable_demo_api_detects_all_three_violations_without_secret_leaks() {
     assert!(rule_ids.contains(&"INV-001"));
     assert!(rule_ids.contains(&"INV-002"));
     assert!(rule_ids.contains(&"INV-003"));
+
+    for result in results {
+        let uri = result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
+            .as_str()
+            .expect("artifactLocation.uri");
+        assert_eq!(uri, "examples/demo-api/invariants.yaml");
+        assert!(!uri.starts_with('/'));
+        assert!(!uri.contains(':'));
+    }
 }
 
 #[test]

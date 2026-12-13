@@ -185,11 +185,30 @@ mod tests {
                 .is_err()
         );
 
+        for ipv6 in [
+            "http://[::1]:4000/api/invoices",
+            "http://[::ffff:127.0.0.1]:4000/api/invoices",
+        ] {
+            let v6_url = Url::parse(ipv6).expect("valid ipv6 url");
+            assert!(
+                gate.check_url_and_method(&v6_url, &Method::GET, false)
+                    .is_err(),
+                "wildcard allowlist must reject IPv6 literal {ipv6}"
+            );
+        }
+
         let explicit_ip_gate =
-            SafetyGate::new(vec!["127.0.0.1".to_string()], 20).expect("valid safety gate");
+            SafetyGate::new(vec!["127.0.0.1".to_string(), "::1".to_string()], 20)
+                .expect("valid safety gate");
         assert!(
             explicit_ip_gate
                 .check_url_and_method(&ip_url, &Method::GET, false)
+                .is_ok()
+        );
+        let loopback_v6 = Url::parse("http://[::1]:4000/api/invoices").expect("valid ipv6 url");
+        assert!(
+            explicit_ip_gate
+                .check_url_and_method(&loopback_v6, &Method::GET, false)
                 .is_ok()
         );
     }

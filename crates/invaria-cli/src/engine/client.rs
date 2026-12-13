@@ -117,7 +117,9 @@ impl SafeHttpClient {
         self.safety_gate
             .check_and_wait(base_url, &Method::GET, false)
             .await?;
-        let _ = self.client.get(base_url.clone()).send().await;
+        if let Ok(resp) = self.client.get(base_url.clone()).send().await {
+            let _ = resp.bytes().await;
+        }
         Ok(())
     }
 
@@ -150,5 +152,67 @@ impl SafeHttpClient {
             headers,
             body,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::Router;
+    use axum::http::StatusCode;
+    use axum::routing::get;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn redirects_are_never_followed_and_warm_up_enforces_safety_gate() {
+        let app = Router::new()
+            .route(
+                "/login-redirect",
+                get(|| async { (StatusCode::FOUND, [(http::header::LOCATION, "/secret")], "") }),
+            )
+            .route(
+                "/external-redirect",
+                get(|| async {
+                    (
+                        StatusCode::FOUND,
+                        [(http::header::LOCATION, "https://api.production.com/steal")],
+                        "",
+                    )
+                }),
+            )
+            .route("/secret", get(|| async { (StatusCode::OK, "LEAKED") }));
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind");
+        let addr = listener.local_addr().expect("addr");
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+
+        let gate = Arc::new(SafetyGate::new(vec!["127.0.0.1".into()], 50).expect("gate"));
+        let client = SafeHttpClient::new(gate, 2000).expect("client");
+
+        let local_redirect = Url::parse(&format!("http://{addr}/login-redirect")).expect("url");
+        let resp1 = client
+            .send(&Method::GET, &local_redirect, &[], None, false)
+            .await
+            .expect("302 returned");
+        assert_eq!(resp1.status, 302);
+        assert!(!resp1.body.contains("LEAKED"));
+
+        let ext_redirect = Url::parse(&format!("http://{addr}/external-redirect")).expect("url");
+        let resp2 = client
+            .send(&Method::GET, &ext_redirect, &[], None, false)
+            .await
+            .expect("302 returned");
+        assert_eq!(resp2.status, 302);
+
+        let disallowed = Url::parse("https://api.production.com/health").expect("url");
+        let warm_err = client
+            .warm_up(&disallowed)
+            .await
+            .expect_err("warm_up must block disallowed host");
+        assert!(matches!(warm_err, InvariaError::SafetyGate(_)));
     }
 }

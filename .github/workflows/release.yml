@@ -44,6 +44,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       - name: Build release binary
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
         run: cargo build --release -p invaria-cli --target ${{ matrix.target }}
 
       - name: Package archive

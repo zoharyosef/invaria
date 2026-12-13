@@ -37,6 +37,7 @@ schemars = "0.8"
 
 # Ingestion & Matching
 base64 = "0.22"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 regex = "1"
 globset = "0.4"

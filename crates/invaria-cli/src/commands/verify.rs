@@ -29,6 +29,16 @@ pub async fn run_verify(args: &VerifyArgs) -> Result<()> {
         .collect();
     let redactor = Redactor::from_secrets(&loaded.secrets, &extra_headers);
 
+    run_verify_with_redactor(args, loaded, &redactor)
+        .await
+        .map_err(|err| redactor.redact_error(err))
+}
+
+async fn run_verify_with_redactor(
+    args: &VerifyArgs,
+    loaded: crate::config::LoadedConfig,
+    redactor: &Redactor,
+) -> Result<()> {
     let safety_gate = Arc::new(SafetyGate::new(
         loaded.config.target.allowed_hosts.clone(),
         loaded.config.target.max_rps,
@@ -49,7 +59,7 @@ pub async fn run_verify(args: &VerifyArgs) -> Result<()> {
         config: &loaded.config,
         base_url: loaded.base_url.as_ref(),
         secrets: &loaded.secrets,
-        redactor: &redactor,
+        redactor,
         client: client.as_ref(),
         exchanges: &exchanges,
         dry_run: args.dry_run,
@@ -69,11 +79,11 @@ pub async fn run_verify(args: &VerifyArgs) -> Result<()> {
     render_terminal_report(&results, args.dry_run);
 
     if let Some(sarif_path) = &args.sarif {
-        write_sarif_report(sarif_path, &results, &loaded.config_path, &redactor)?;
+        write_sarif_report(sarif_path, &results, &loaded.config_path, redactor)?;
     }
 
     if let Some(json_path) = &args.json {
-        write_json_report(json_path, &results, args.dry_run, &redactor)?;
+        write_json_report(json_path, &results, args.dry_run, redactor)?;
     }
 
     let total_violations: usize = results.iter().map(|r| r.violations.len()).sum();
